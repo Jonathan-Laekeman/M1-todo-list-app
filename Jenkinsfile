@@ -6,6 +6,7 @@ pipeline {
             steps {
                 echo 'Cleaning up old containers...'
                 script {
+                    // Failsafe cleanup
                     sh 'docker stop todorunning || true'
                     sh 'docker rm todorunning || true'
                 }
@@ -15,7 +16,7 @@ pipeline {
         stage('Build') {
             steps {
                 echo 'Building Docker image...'
-                dir('app') {   // omdat de Dockerfile in de app/ map staat
+                dir('app') {
                     sh 'docker build -t todoapp .'
                 }
             }
@@ -24,15 +25,22 @@ pipeline {
         stage('Test') {
             steps {
                 echo 'Running container for tests...'
-                sh 'docker run -d -p 3000:3000 --name todorunning todoapp'
-                sh 'sleep 5' // even wachten tot hij draait
-                sh 'curl -f http://localhost:3000 || exit 1'
+                script {
+                    sh 'docker run -d --name todorunning -p 3000:3000 todoapp'
+
+                    sh 'sleep 5'
+
+                    sh 'docker exec todorunning curl -f http://localhost:3000'
+
+                    sh 'docker stop todorunning'
+                    sh 'docker rm todorunning'
+                }
             }
         }
 
         stage('Deploy') {
             steps {
-                echo 'Todo List App successfully deployed!'
+                echo 'Application successfully deployed!'
             }
         }
     }
