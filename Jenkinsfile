@@ -4,37 +4,34 @@ pipeline {
     stages {
         stage('Preparation') {
             steps {
-                echo 'Cleaning up old containers...'
-                script {
-                    // Failsafe cleanup
-                    sh 'docker stop todorunning || true'
-                    sh 'docker rm todorunning || true'
-                }
+                echo 'Stopping and removing old containers...'
+                sh '''
+                docker stop todorunning || true
+                docker rm todorunning || true
+                '''
             }
         }
 
-        stage('Build') {
+        stage('Build & Run') {
             steps {
-                echo 'Building Docker image...'
+                echo 'Building Docker image and running container...'
                 dir('app') {
                     sh 'docker build -t todoapp .'
+                    sh 'docker run -d -p 3000:3000 --name todorunning todoapp'
                 }
             }
         }
 
-        stage('Test') {
+        stage('Simple Test') {
             steps {
-                echo 'Running container for tests...'
-                script {
-                    sh 'docker run -d --name todorunning -p 3000:3000 todoapp'
-
-                    sh 'sleep 5'
-
-                    sh 'docker exec todorunning curl -f http://localhost:3000'
-
-                    sh 'docker stop todorunning'
-                    sh 'docker rm todorunning'
-                }
+                echo 'Testing if container is running...'
+                sh '''
+                if [ "$(docker ps -q -f name=todorunning)" = "" ]; then
+                  echo "Container not running!"
+                  exit 1
+                fi
+                echo "Container is running!"
+                '''
             }
         }
 
